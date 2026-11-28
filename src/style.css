@@ -946,8 +946,14 @@ body {
 }
 
 .site[data-site-theme="novine"] .site-hero {
-  background: var(--site-surface);
   border: 1px solid var(--site-line);
+}
+
+/* A theme's own background only where the hero has no picture: this rule
+   weighs more than `.site-hero.has-image`, and would hide the picture under
+   its white text. */
+.site[data-site-theme="novine"] .site-hero:not(.has-image) {
+  background: var(--site-surface);
 }
 
 /* Blog: calm, centered, one column, generous type. */
@@ -957,9 +963,12 @@ body {
 }
 
 .site[data-site-theme="blog"] .site-hero {
-  background: transparent;
   text-align: center;
   padding-top: 1rem;
+}
+
+.site[data-site-theme="blog"] .site-hero:not(.has-image) {
+  background: transparent;
 }
 
 .site[data-site-theme="blog"] .site-hero-inner {
