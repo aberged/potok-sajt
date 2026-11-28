@@ -49,6 +49,17 @@ export async function boot(t: Translate) {
 
   const raw = reply.config?.data ?? null;
 
+  // Before the setup's early return: a site set up in this very visit needs
+  // them as much as one that was set up before.
+  window.potok.onLinkedGroupChange((change) => {
+    if (state.view === 'site' && state.config) void linkedChanged(change);
+  });
+
+  // Another editor published a new look or a section: read the config again.
+  window.potok.onValues((change) => {
+    if (change.event === 'config' && change.revision !== state.revision && !state.customize) void reloadConfig();
+  });
+
   update((s) => {
     s.group = group.group;
     s.profile = profile;
@@ -81,15 +92,6 @@ export async function boot(t: Translate) {
   update((s) => (s.phase = 'ready'));
   await show(route, 'keep');
   void loadSectionNames();
-
-  window.potok.onLinkedGroupChange((change) => {
-    if (state.view === 'site') void linkedChanged(change);
-  });
-
-  // Another editor published a new look or a section: read the config again.
-  window.potok.onValues((change) => {
-    if (change.event === 'config' && change.revision !== state.revision && !state.customize) void reloadConfig();
-  });
 
   if (reply.manage) {
     void loadRoles();

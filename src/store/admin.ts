@@ -605,6 +605,7 @@ export async function finishSetup() {
     s.config = normalize(reply.config.data, group.name);
     s.revision = reply.config.revision;
     s.sectionNames = { [pages.group.id]: pages.group.name, [news.group.id]: news.group.name };
+    s.namesLoaded = true;
     s.setup = { ...setup, creating: false, step: 3 };
   });
 }

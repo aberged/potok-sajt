@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
+import { ref } from 'lit-html/directives/ref.js';
 import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
 import type { HomeBlock, ListStyle, MenuItem, SiteConfig, Target, Widget } from '../model/config';
 import { articleSections, sectionRef } from '../model/config';
@@ -99,6 +100,8 @@ function labelOf(target: Target): string {
   return t()('openInPotok');
 }
 
+const focused = new WeakSet<HTMLInputElement>();
+
 function searchForm(id: string, autofocus = false) {
   return html`<form
     class="site-search"
@@ -109,7 +112,20 @@ function searchForm(id: string, autofocus = false) {
       void search(input.value);
     }}
   >
-    <input id=${id} type="search" .value=${state.route.kind === 'search' ? state.route.q : ''} placeholder=${t()('searchPlaceholder')} aria-label=${t()('search')} ?autofocus=${autofocus} />
+    <input
+      id=${id}
+      type="search"
+      .value=${state.route.kind === 'search' ? state.route.q : ''}
+      placeholder=${t()('searchPlaceholder')}
+      aria-label=${t()('search')}
+      ${ref((el) => {
+        // A frame of another origin may not autofocus: the bar takes the focus once, as it opens.
+        if (autofocus && el instanceof HTMLInputElement && !focused.has(el)) {
+          focused.add(el);
+          queueMicrotask(() => el.focus());
+        }
+      })}
+    />
     <button type="submit" aria-label=${t()('search')}>${icon('search', 'size-5')}</button>
   </form>`;
 }
