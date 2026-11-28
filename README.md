@@ -1,6 +1,6 @@
 # potok sajt
 
-Sajt grupe, nalik WordPress-u: Potok aplikacija koju donosi šablon **Sajt** u meniju „Kreiraj podgrupu“. Urednici i admini grupe upravljaju menijima, rasporedom, temama, člancima i stranicama, a posetioci (članovi, prijavljeni nečlanovi i, uz prekidač „Opis vide i gosti“, ljudi bez naloga) čitaju. Napravljena je po šablonu [potok-vite](https://github.com/aberged/potok-vite/tree/align-alt-descriptions): Vite, TypeScript, Tailwind, daisyUI sa prefiksom `d-` i lit-html.
+Sajt grupe, nalik WordPress-u: Potok aplikacija koju donosi šablon **Sajt** u meniju „Kreiraj podgrupu“. Urednici i admini grupe upravljaju menijima, rasporedom, temama, člancima i stranicama, a posetioci (članovi, prijavljeni nečlanovi i, uz prekidač „Opis vidljiv i bez prijave“, ljudi bez naloga) čitaju. Napravljena je po šablonu [potok-vite](https://github.com/aberged/potok-vite/tree/align-alt-descriptions): Vite, TypeScript, Tailwind, daisyUI sa prefiksom `d-` i lit-html.
 
 Kako je složena (u potok-ide su pozivi iz `GroupLive.Show.AppApi`):
 
