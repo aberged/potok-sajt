@@ -116,7 +116,7 @@ const sr = {
   applyAccess: 'Primeni na sav sadržaj',
   accessApplied: 'Ažurirano: {n}.',
   guestsOff: 'Sajt vide samo prijavljeni.',
-  guestsOffText: 'Da bi ga videli i ljudi bez naloga, uključi „Opis vide i gosti“ u podešavanjima grupe (Pristup).',
+  guestsOffText: 'Da bi ga videli i ljudi bez naloga, uključi „Opis vidljiv i bez prijave“ u podešavanjima grupe (Pristup i članstvo).',
   openGroupSettings: 'Otvori podešavanja grupe',
 
   // editor
@@ -360,7 +360,7 @@ const sr = {
   setupNoCreate: 'Za pravljenje rubrika treba pravo „Pravljenje podgrupa“ u ovoj grupi.',
   setupDone: 'Sajt je spreman.',
   setupDoneText: 'Napiši prvi članak ili prilagodi izgled.',
-  setupGuestsText: 'Ljudi bez naloga vide sajt tek kad uključiš „Opis vide i gosti“ u podešavanjima grupe.',
+  setupGuestsText: 'Ljudi bez naloga vide sajt tek kad uključiš „Opis vidljiv i bez prijave“ u podešavanjima grupe.',
 
   // errors
   errorForbidden: 'Tvoje uloge ne dozvoljavaju tu izmenu.',
@@ -482,7 +482,7 @@ const en: Record<Key, string> = {
   applyAccess: 'Apply to all content',
   accessApplied: 'Updated: {n}.',
   guestsOff: 'Only signed-in people see the site.',
-  guestsOffText: 'For people without an account to see it, turn on “Description open to guests” in the group’s settings (Access).',
+  guestsOffText: 'For people without an account to see it, turn on “Description open to guests” in the group’s settings (Access and members).',
   openGroupSettings: 'Open the group’s settings',
 
   editorTitleNew: 'New article',
