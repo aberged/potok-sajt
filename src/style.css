@@ -811,6 +811,15 @@ body {
   border-radius: max(var(--site-radius), 0.5rem);
 }
 
+.site-prose [data-potok-block="files"] > li {
+  background: var(--site-tint);
+  border-radius: max(var(--site-radius), 0.5rem);
+}
+
+.site-prose [data-potok-block="files"] > li::before {
+  background: var(--site-accent);
+}
+
 .site-prose [data-potok-block="wide"] {
   margin-left: max(-4rem, calc((100% - 100vw) / 2 + 1rem));
   margin-right: max(-4rem, calc((100% - 100vw) / 2 + 1rem));
@@ -916,13 +925,8 @@ body {
   text-decoration: none;
 }
 
-.site-footer-text,
-.site-powered {
+.site-footer-text {
   margin: 0;
-}
-
-.site-powered {
-  margin-left: auto;
 }
 
 /* ---------- themes ---------- */
@@ -2047,6 +2051,54 @@ body {
   width: 100%;
   border-radius: 0.75rem;
   background: #000;
+}
+
+.ed-files {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.ed-file {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--adm-line);
+  border-radius: 0.6rem;
+}
+
+.ed-file-mark {
+  color: var(--site-accent);
+  display: grid;
+}
+
+.ed-file-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.ed-file-main .adm-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-file-tools {
+  display: flex;
+}
+
+.ed-files-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  padding: 0.6rem;
+  border: 2px dashed var(--adm-line);
+  border-radius: 0.6rem;
 }
 
 .ed-buttons {

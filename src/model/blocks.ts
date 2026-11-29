@@ -20,6 +20,28 @@ export const GALLERY_LOOKS: GalleryLook[] = ['slides', 'cards', 'cinema', 'polar
 
 export type Picture = { src: string; alt: string; caption: string };
 export type LinkButton = { label: string; url: string };
+/** A document to download: its address in Potok, the words its link shows, its file's name, bytes and kind ("PDF"). */
+export type FileItem = { url: string; label: string; name: string; size: number; kind: string };
+
+/** What a documents block takes: the types Potok keeps as an app's documents (`uploadDocument`). */
+export const DOCUMENT_ACCEPT = [
+  '.pdf',
+  '.doc',
+  '.docx',
+  '.odt',
+  '.rtf',
+  '.ppt',
+  '.pptx',
+  '.odp',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.oasis.opendocument.text',
+  'application/rtf',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.oasis.opendocument.presentation',
+].join(',');
 
 export type Block =
   | { id: string; type: 'paragraph'; text: string }
@@ -36,9 +58,30 @@ export type Block =
   | { id: string; type: 'code'; text: string }
   | { id: string; type: 'callout'; text: string }
   | { id: string; type: 'cover'; src: string; alt: string; text: string }
+  | { id: string; type: 'files'; items: FileItem[] }
   | { id: string; type: 'html'; html: string };
 
 export type BlockType = Block['type'];
+
+/** Every type of block this build knows; a description with another opens as HTML. */
+export const BLOCK_TYPES: BlockType[] = [
+  'paragraph',
+  'heading',
+  'list',
+  'quote',
+  'image',
+  'gallery',
+  'video',
+  'buttons',
+  'separator',
+  'table',
+  'columns',
+  'code',
+  'callout',
+  'cover',
+  'files',
+  'html',
+];
 
 /** What may stand in a column: no columns in columns, no galleries or covers. */
 export const COLUMN_TYPES: BlockType[] = ['paragraph', 'heading', 'list', 'image', 'buttons', 'quote', 'callout'];
@@ -83,9 +126,38 @@ export function emptyBlock(type: BlockType): Block {
       return { id, type, text: '' };
     case 'cover':
       return { id, type, src: '', alt: '', text: '' };
+    case 'files':
+      return { id, type, items: [] };
     case 'html':
       return { id, type, html: '' };
   }
+}
+
+/** A file's size as a reader takes it in: "120 KB", "2,4 MB". */
+export function sizeText(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  const tenths = Math.round((bytes * 10) / (1024 * 1024));
+  return `${Math.floor(tenths / 10)},${tenths % 10} MB`;
+}
+
+/** The kind of a file by its name: "PDF", "DOCX"; empty without an extension. */
+export function fileKind(name: string): string {
+  const match = /\.([a-z0-9]{1,8})$/i.exec(name.trim());
+  return match ? match[1].toUpperCase() : '';
+}
+
+/** The words a document's link shows when the editor gave none: its name without the extension. */
+export function fileLabel(name: string): string {
+  return name.trim().replace(/\.[a-z0-9]{1,8}$/i, '');
+}
+
+function fileLink(item: FileItem): string {
+  const url = safeUrl(item.url, { mail: false, relative: false });
+  const label = escapeText((item.label.trim() || fileLabel(item.name)).trim());
+  if (!url || !label) return '';
+  const about = [item.kind.trim().toUpperCase(), sizeText(item.size)].filter(Boolean).join(' · ');
+  return `<li><a href="${escapeAttr(url)}">${label}</a>${about ? ` <small>${escapeText(about)}</small>` : ''}</li>`;
 }
 
 // ---------- HTML ----------
@@ -188,6 +260,10 @@ function blockHtml(block: Block): string {
       const text = escapeText(block.text.trim());
       return `<figure data-potok-block="cover">${img}${text ? `<figcaption>${text}</figcaption>` : ''}</figure>`;
     }
+    case 'files': {
+      const items = block.items.map(fileLink).filter(Boolean);
+      return items.length ? `<ul data-potok-block="files">${items.join('')}</ul>` : '';
+    }
     case 'html':
       return block.html.trim();
   }
@@ -269,6 +345,15 @@ function validBlocks(value: unknown): value is Block[] {
   return Array.isArray(value) && value.every((block) => block && typeof block === 'object' && typeof block.type === 'string');
 }
 
+/** Whether every block, those in columns too, is of a type this build knows. */
+function knownBlocks(blocks: Block[]): boolean {
+  return blocks.every(
+    (block) =>
+      BLOCK_TYPES.includes(block.type) &&
+      (block.type !== 'columns' || (Array.isArray(block.columns) && block.columns.every((column) => validBlocks(column) && knownBlocks(column)))),
+  );
+}
+
 /** Paragraphs of plain text, as a description in Markdown gets them. */
 function paragraphsOf(text: string): Block[] {
   return text
@@ -292,7 +377,9 @@ export function decodeDoc(description: string | null, format: 'html' | 'markdown
 
       if (validBlocks(data.blocks)) {
         const doc = { kind, blocks: data.blocks, excerpt };
-        if (data.hash === hashOf(rest)) return { state: 'site', doc };
+        // A block of a type a newer build wrote would have no editor here: the
+        // HTML it made stands as it is, as after a hand edit.
+        if (data.hash === hashOf(rest) && knownBlocks(data.blocks)) return { state: 'site', doc };
         return { state: 'changed', doc: { kind, excerpt, blocks: [{ id: newId(), type: 'html', html: rest.trim() }] } };
       }
     } catch {

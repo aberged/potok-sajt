@@ -33,7 +33,7 @@ U dev režimu:
 
 - **Sajt**: zaglavlje sa logom i menijem (padajući nivo, fioka na telefonu), početna od blokova (istaknuto, najnovije, sadržaj stranice, tekst, galerija, pločice, poziv na akciju), rubrike kao lista, mreža ili kartice sa „Starije“, članak sa naslovnom slikom, reakcijama, deljenjem, komentarima i susednim člancima, stranice, pretraga, bočna traka i podnožje sa vidžetima.
 - **Teme**: Novine, Blog, Portal i Vizitkarta, uz boje (posebno za tamnu temu, uz proveru kontrasta), slova, veličinu, širinu, zaobljenje, raspored zaglavlja, bočnu traku i kolone podnožja; svetla i tamna prate Potok.
-- **Uređivanje**: traka za urednike nad sajtom, kontrolna tabla (članci po rubrikama sa stanjem nacrt, zakazano, objavljeno), blok editor (pasus, naslov, lista, citat, slika, galerija, video, dugme, slika sa naslovom, kolone, tabela, istaknuto, razdelnik, kod, HTML; „/“ i „+“ za blok, Enter i Backspace kao u tekstu), objava za sve, za članove ili u zadato vreme, vraćanje u nacrt, premeštanje, prilagođavanje izgleda sa živim pregledom i čarobnjak pri prvom otvaranju.
+- **Uređivanje**: traka za urednike nad sajtom, kontrolna tabla (članci po rubrikama sa stanjem nacrt, zakazano, objavljeno), blok editor (pasus, naslov, lista, citat, slika, galerija, video, dokumenti za preuzimanje (`uploadDocument`), dugme, slika sa naslovom, kolone, tabela, istaknuto, razdelnik, kod, HTML; „/“ i „+“ za blok, Enter i Backspace kao u tekstu), objava za sve, za članove ili u zadato vreme, vraćanje u nacrt, premeštanje, prilagođavanje izgleda sa živim pregledom i čarobnjak pri prvom otvaranju.
 
 ## Licenca
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeDoc, emptyBlock, encodeDoc, hashOf, renderBlocks, type Block } from './blocks';
+import { decodeDoc, emptyBlock, encodeDoc, fileKind, fileLabel, hashOf, renderBlocks, sizeText, type Block } from './blocks';
 import { draftRoles, isSetUp, normalize, starterConfig } from './config';
 import { inlineText, safeUrl, sanitizeInline } from './inline';
 import { colors, contrast, contrastWarnings, themeStyle } from './themes';
@@ -18,6 +18,7 @@ const VALUED_ATTRIBUTES = new Map([
   ['div data-potok-block', new Set(['button', 'buttons', 'columns', 'column', 'cover', 'callout', 'wide', 'full', 'left', 'right'])],
   ['p data-potok-block', new Set(['button', 'callout', 'wide', 'full'])],
   ['figure data-potok-block', new Set(['cover', 'wide', 'full', 'left', 'right'])],
+  ['ul data-potok-block', new Set(['files'])],
 ]);
 
 const PLAIN_TAGS = new Map([
@@ -63,6 +64,14 @@ function everyBlock(): Block[] {
     { id: '13', type: 'code', text: 'a < b' },
     { id: '14', type: 'callout', text: 'Važno' },
     { id: '15', type: 'cover', src: PICTURE, alt: 'Reka', text: 'Leto na reci' },
+    {
+      id: '16',
+      type: 'files',
+      items: [
+        { url: 'https://potok.rs/pictures/z1', label: 'Zapisnik sa I zbora', name: 'zapisnik-1.pdf', size: 432_400, kind: 'PDF' },
+        { url: 'https://potok.rs/pictures/z2', label: '', name: 'Zapisnik II.docx', size: 2_516_582, kind: 'DOCX' },
+      ],
+    },
   ];
 }
 
@@ -75,6 +84,36 @@ describe('blocks as HTML', () => {
     }
     expect(html).toContain('data-potok-gallery="polaroid"');
     expect(html).toContain('<pre><code>a &lt; b</code></pre>');
+    expect(html).toContain(
+      '<ul data-potok-block="files"><li><a href="https://potok.rs/pictures/z1">Zapisnik sa I zbora</a> <small>PDF · 422 KB</small></li>' +
+        '<li><a href="https://potok.rs/pictures/z2">Zapisnik II</a> <small>DOCX · 2,4 MB</small></li></ul>',
+    );
+  });
+
+  it('name a document as a reader takes it in', () => {
+    expect(sizeText(0)).toBe('');
+    expect(sizeText(300)).toBe('1 KB');
+    expect(sizeText(1_047_552)).toBe('1023 KB');
+    expect(sizeText(1_048_576)).toBe('1,0 MB');
+    expect(sizeText(20 * 1_048_576)).toBe('20,0 MB');
+    expect(fileKind('Записник I збора.pdf')).toBe('PDF');
+    expect(fileKind('bez-ekstenzije')).toBe('');
+    expect(fileLabel('Zapisnik VI zbor.docx')).toBe('Zapisnik VI zbor');
+  });
+
+  it('leave out a document without an address or words', () => {
+    const html = renderBlocks([
+      {
+        id: 'f',
+        type: 'files',
+        items: [
+          { url: 'javascript:alert(1)', label: 'X', name: 'x.pdf', size: 1, kind: 'PDF' },
+          { url: '/pictures/relative', label: 'Y', name: 'y.pdf', size: 1, kind: 'PDF' },
+          { url: 'https://potok.rs/pictures/z', label: '', name: '', size: 1, kind: '' },
+        ],
+      },
+    ]);
+    expect(html).toBe('');
   });
 
   it('leave out empty blocks and unsafe addresses', () => {
@@ -118,6 +157,18 @@ describe('a description', () => {
     expect(decoded.doc.blocks).toHaveLength(1);
     expect(decoded.doc.blocks[0]).toMatchObject({ type: 'html' });
     expect((decoded.doc.blocks[0] as { html: string }).html).toContain('Drugi naslov');
+  });
+
+  it('with a block a newer build wrote, opens as its HTML instead of breaking', () => {
+    const html = '<p>Novo</p>';
+    const marker = (blocks: unknown[]) => `<!--potok-site ${JSON.stringify({ v: 1, kind: 'article', blocks, excerpt: '', hash: hashOf(html) })}-->\n${html}`;
+
+    const unknown = decodeDoc(marker([{ id: '1', type: 'timeline', events: [] }]), 'html', 'article');
+    expect(unknown.state).toBe('changed');
+    expect(unknown.doc.blocks).toEqual([expect.objectContaining({ type: 'html', html })]);
+
+    const inColumns = decodeDoc(marker([{ id: '1', type: 'columns', columns: [[{ id: 'c', type: 'timeline' }]] }]), 'html', 'article');
+    expect(inColumns.state).toBe('changed');
   });
 
   it('written elsewhere, opens as free text', () => {

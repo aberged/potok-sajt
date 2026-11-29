@@ -1,10 +1,10 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { ref } from 'lit-html/directives/ref.js';
 import { repeat } from 'lit-html/directives/repeat.js';
-import { COLUMN_TYPES, emptyBlock, GALLERY_LOOKS, newId, type Align, type Block, type BlockType } from '../model/blocks';
+import { COLUMN_TYPES, DOCUMENT_ACCEPT, emptyBlock, GALLERY_LOOKS, newId, sizeText, type Align, type Block, type BlockType } from '../model/blocks';
 import { decodeEntities, escapeText, inlineText, sanitizeInline, textToInline } from '../model/inline';
 import type { Key } from '../i18n';
-import { editorChanged, uploadPicture } from '../store/admin';
+import { editorChanged, uploadDocument, uploadPicture } from '../store/admin';
 import { state, update, type EditorState } from '../store/state';
 import { button, segmented, select, ui } from './common';
 import { icon, type IconName } from './icons';
@@ -26,6 +26,7 @@ export const BLOCK_MENU: { type: BlockType; icon: IconName; label: Key }[] = [
   { type: 'image', icon: 'image', label: 'blockImage' },
   { type: 'gallery', icon: 'gallery', label: 'blockGallery' },
   { type: 'video', icon: 'video', label: 'blockVideo' },
+  { type: 'files', icon: 'page', label: 'blockFiles' },
   { type: 'buttons', icon: 'button', label: 'blockButtons' },
   { type: 'cover', icon: 'cover', label: 'blockCover' },
   { type: 'columns', icon: 'columns', label: 'blockColumns' },
@@ -377,10 +378,10 @@ function textKeys(path: string, block: Block & { text: string }): Partial<TextOp
   };
 }
 
-function uploadButton(key: string, accept: string, multiple: boolean, onFiles: (files: File[]) => void) {
+function uploadButton(key: string, accept: string, multiple: boolean, onFiles: (files: File[]) => void, label: Key = 'upload') {
   const progress = editor().uploads[key];
   return html`<label class="adm-button adm-button-soft ed-upload">
-    ${icon('upload', 'size-5')}<span>${progress !== undefined ? t()('uploading', { n: Math.round(progress) }) : t()('upload')}</span>
+    ${icon('upload', 'size-5')}<span>${progress !== undefined ? t()('uploading', { n: Math.round(progress) }) : t()(label)}</span>
     <input type="file" accept=${accept} ?multiple=${multiple} hidden @change=${(event: Event) => {
       const input = event.target as HTMLInputElement;
       const files = Array.from(input.files ?? []);
@@ -500,6 +501,39 @@ function blockView(path: string, block: Block): TemplateResult {
                 if (url) changed(() => block.images.push({ src: url, alt: '', caption: '' }));
               }
             })}
+          </div>
+        </div>`;
+    case 'files':
+      return html`${toolbar(path, block)}
+        <div class="ed-files">
+          ${block.items.map(
+            (item, index) => html`<div class="ed-file">
+              <span class="ed-file-mark">${icon('page', 'size-5')}</span>
+              <div class="ed-file-main">
+                ${plainInput(item.label, t()('documentLabel'), (label) => changed(() => (item.label = label)))}
+                <span class="adm-hint">${[item.name, item.kind, sizeText(item.size)].filter(Boolean).join(' · ')}</span>
+              </div>
+              <div class="ed-file-tools">
+                ${button({ icon: 'arrowUp', title: t()('moveUp'), kind: 'ghost', small: true, disabled: index === 0 }, () => changed(() => block.items.splice(index - 1, 0, ...block.items.splice(index, 1))))}
+                ${button({ icon: 'arrowDown', title: t()('moveDown'), kind: 'ghost', small: true, disabled: index === block.items.length - 1 }, () => changed(() => block.items.splice(index + 1, 0, ...block.items.splice(index, 1))))}
+                ${button({ icon: 'trash', title: t()('remove'), kind: 'ghost', small: true }, () => changed(() => block.items.splice(index, 1)))}
+              </div>
+            </div>`,
+          )}
+          <div class="ed-files-add">
+            ${uploadButton(
+              key,
+              DOCUMENT_ACCEPT,
+              true,
+              async (files) => {
+                for (const file of files) {
+                  const item = await uploadDocument(file, key);
+                  if (item) changed(() => block.items.push(item));
+                }
+              },
+              'addDocuments',
+            )}
+            <span class="adm-hint">${t()('documentsHint')}</span>
           </div>
         </div>`;
     case 'video':

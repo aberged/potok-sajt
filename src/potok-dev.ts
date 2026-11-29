@@ -3114,13 +3114,17 @@ function createServer(el: HTMLElement) {
       collection: string | null,
       slot: string,
       onProgress?: (percent: number) => void,
+      kind: 'image' | 'media' | 'document' = 'image',
     ): Promise<{ ok: true; file: PotokUploadedFile } | PotokError> {
       const config = loadConfig();
       const name = file instanceof File ? file.name : 'file';
 
       if (collection === null) {
         if (!viewerManages) return forbidden;
-        if (!file.type.startsWith('image/') || file.size > 10 * 1024 * 1024) return { ok: false, error: 'invalid_files' };
+        const picture = file.type.startsWith('image/') && file.size <= 10 * 1024 * 1024;
+        const video = kind === 'media' && /^video\/(mp4|webm|quicktime)$/.test(file.type);
+        const document = kind === 'document' && /\.(pdf|docx?|odt|rtf|pptx?|odp)$/i.test(name) && file.size <= 20 * 1024 * 1024;
+        if (kind === 'document' ? !document : !(picture || video)) return { ok: false, error: 'invalid_files' };
       } else {
         const rule = devRule(config, collection);
         const spec = rule.uploads[slot];
@@ -3138,14 +3142,18 @@ function createServer(el: HTMLElement) {
       await new Promise((resolve) => setTimeout(resolve, 300));
 
       const id = Math.max(700_000, ...devFiles.keys()) + 1;
+      // A document gets an address of the shape Potok gives (it leads nowhere
+      // here); a picture its own bytes, so the editor shows it.
       const url =
-        collection === null
-          ? await new Promise<string>((resolve) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(String(reader.result));
-              reader.readAsDataURL(file);
-            })
-          : undefined;
+        collection === null && kind === 'document'
+          ? `https://potok.example/pictures/dev-${id}`
+          : collection === null
+            ? await new Promise<string>((resolve) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result));
+                reader.readAsDataURL(file);
+              })
+            : undefined;
 
       const sent: DevFile = { file: id, name, size: file.size, type: file.type, blob: file, collection, slot, response: null, sender: viewerId };
       devFiles.set(id, sent);
@@ -3346,7 +3354,11 @@ function createSdk(server: DevServer): PotokSdk {
     },
 
     uploadMedia(file, options = {}) {
-      return server.sendFile(file, null, '_image', options.onProgress);
+      return server.sendFile(file, null, '_image', options.onProgress, 'media');
+    },
+
+    uploadDocument(file, options = {}) {
+      return server.sendFile(file, null, '_image', options.onProgress, 'document');
     },
 
     onValues(listener, options = {}) {

@@ -486,7 +486,7 @@ export type PotokUploadedFile = {
   name: string;
   size: number;
   type: string;
-  /** Only for a picture or video of the app: an address anyone who sees the app opens. */
+  /** Only for a picture, video or document of the app: an address anyone who sees the app opens (a document downloads). */
   url?: string;
 };
 
@@ -1128,6 +1128,14 @@ export type PotokSdk = {
   ): Promise<{ ok: true; file: PotokUploadedFile } | PotokError>;
   /** For editors: a picture or a video (mp4, webm, quicktime) of the app, with an address in `file.url`. */
   uploadMedia(
+    file: File | Blob,
+    options?: { onProgress?: (percent: number) => void },
+  ): Promise<{ ok: true; file: PotokUploadedFile } | PotokError>;
+  /**
+   * For editors: a document of the app (PDF, DOC/DOCX, ODT, RTF, PPT/PPTX, ODP, up to 20 MB),
+   * with an address in `file.url` that downloads it.
+   */
+  uploadDocument(
     file: File | Blob,
     options?: { onProgress?: (percent: number) => void },
   ): Promise<{ ok: true; file: PotokUploadedFile } | PotokError>;

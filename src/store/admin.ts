@@ -1,4 +1,4 @@
-import { decodeDoc, emptyBlock, encodeDoc, type DocKind } from '../model/blocks';
+import { decodeDoc, emptyBlock, encodeDoc, fileKind, fileLabel, type DocKind, type FileItem } from '../model/blocks';
 import { draftRoles, normalize, sectionRef, starterConfig, type SiteConfig } from '../model/config';
 import type { Translate } from '../i18n';
 import type { PotokChild, PotokChildAttrs, PotokError } from '../potok';
@@ -410,6 +410,28 @@ export async function uploadPicture(file: File, key: string, video = false): Pro
     return null;
   }
   return reply.file.url;
+}
+
+/** Sends a document of an article and gives what its block keeps of it. */
+export async function uploadDocument(file: File, key: string): Promise<FileItem | null> {
+  if (!(await readyForUploads())) return null;
+  const editor = state.editor;
+  const progress = (percent: number) => {
+    if (editor) update(() => (editor.uploads[key] = percent));
+  };
+  progress(0);
+
+  const reply = await window.potok.uploadDocument(file, { onProgress: progress }).catch(() => null);
+  if (editor) update(() => delete editor.uploads[key]);
+
+  if (!reply?.ok || !reply.file.url) {
+    const refused = reply && !reply.ok && reply.error === 'invalid_files';
+    toast(refused ? t('documentRefused') : reply && !reply.ok ? errorText(reply) : t('uploadFailed'), 'error');
+    return null;
+  }
+
+  const name = reply.file.name || file.name;
+  return { url: reply.file.url, label: fileLabel(name), name, size: reply.file.size || file.size, kind: fileKind(name) };
 }
 
 // ---------- sections ----------

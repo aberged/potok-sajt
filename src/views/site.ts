@@ -165,13 +165,14 @@ function footer(config: SiteConfig) {
     <div class="site-footer-inner" data-columns=${config.theme.footerColumns}>
       ${config.footer.map((widget) => html`<div class="site-footer-widget">${widgetView(widget)}</div>`)}
     </div>
-    <div class="site-footer-bottom">
-      ${links.length
-        ? html`<ul class="site-footer-menu">${links.map((item) => html`<li>${targetLink(item.target, item.label || labelOf(item.target))}</li>`)}</ul>`
-        : nothing}
-      ${config.site.footerText ? html`<p class="site-footer-text">${config.site.footerText}</p>` : nothing}
-      <p class="site-powered">${t()('poweredBy')}</p>
-    </div>
+    ${links.length || config.site.footerText
+      ? html`<div class="site-footer-bottom">
+          ${links.length
+            ? html`<ul class="site-footer-menu">${links.map((item) => html`<li>${targetLink(item.target, item.label || labelOf(item.target))}</li>`)}</ul>`
+            : nothing}
+          ${config.site.footerText ? html`<p class="site-footer-text">${config.site.footerText}</p>` : nothing}
+        </div>`
+      : nothing}
   </footer>`;
 }
 
