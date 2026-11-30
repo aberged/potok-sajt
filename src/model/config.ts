@@ -12,6 +12,13 @@ import { FONTS } from './fonts';
 
 export const CONFIG_VERSION = 1;
 
+/**
+ * The sub-group of the site's group its sections are in, by this exact name,
+ * as Feed reads `.feed`. Potok makes it with the kind; the config names the
+ * sections by id, never `.site` itself.
+ */
+export const SITE_GROUP = '.site';
+
 export type ThemeId = 'novine' | 'blog' | 'portal' | 'vizitkarta';
 export const THEME_IDS: ThemeId[] = ['novine', 'blog', 'portal', 'vizitkarta'];
 

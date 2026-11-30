@@ -1,5 +1,5 @@
 import type { Target } from '../model/config';
-import { articleSections, sectionRef } from '../model/config';
+import { articleSections, sectionRef, SITE_GROUP } from '../model/config';
 import type { PotokSubgroup } from '../potok';
 import { shownConfig, state, update, type ListPage, type Route } from './state';
 
@@ -227,7 +227,7 @@ export async function search(q: string) {
     return;
   }
 
-  const reply = await window.potok.searchSubgroups(term, { limit: 30 }).catch(() => null);
+  const reply = await window.potok.searchSubgroups(term, { limit: 30, root: SITE_GROUP }).catch(() => null);
   update((s) => {
     s.lists.search = reply?.ok
       ? { groups: reply.groups, hasMore: reply.has_more, loading: false, failed: false }

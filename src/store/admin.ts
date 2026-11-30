@@ -1,5 +1,5 @@
 import { decodeDoc, emptyBlock, encodeDoc, fileKind, fileLabel, type DocKind, type FileItem } from '../model/blocks';
-import { draftRoles, normalize, sectionRef, starterConfig, type SiteConfig } from '../model/config';
+import { draftRoles, normalize, sectionRef, SITE_GROUP, starterConfig, type SiteConfig } from '../model/config';
 import type { Translate } from '../i18n';
 import type { PotokChild, PotokChildAttrs, PotokError } from '../potok';
 import { forgetLists, go, loadSectionNames } from './site';
@@ -84,7 +84,9 @@ export async function openDashboard(tab = state.dashboardTab) {
 export async function checkAccess() {
   const group = state.group;
   if (!group) return;
-  const replies = await Promise.all(config().sections.map((section) => window.potok.getChild(section.id).catch(() => null)));
+  const replies = await Promise.all(
+    config().sections.map((section) => window.potok.getChild(section.id, { under: SITE_GROUP }).catch(() => null)),
+  );
   const mismatch = replies.some(
     (reply) => reply?.ok && (reply.group.for_guests !== (group.for_guests === true) || reply.group.public_chat !== (group.public_chat === true)),
   );
@@ -92,7 +94,7 @@ export async function checkAccess() {
 }
 
 export async function applyAccess() {
-  const reply = await window.potok.applyAccessToChildren().catch(() => null);
+  const reply = await window.potok.applyAccessToChildren({ root: SITE_GROUP }).catch(() => null);
   if (!reply?.ok) return toast(errorText(reply), 'error');
   toast(t('accessApplied', { n: reply.updated }));
   update((s) => (s.accessMismatch = false));
@@ -436,10 +438,35 @@ export async function uploadDocument(file: File, key: string): Promise<FileItem 
 
 // ---------- sections ----------
 
-export async function createSection(name: string, kind: 'articles' | 'pages'): Promise<number | null> {
-  const reply = await window.potok
-    .createChild({ name, isPublic: state.group?.is_public ?? false, inheritsMembers: true, editorsOnly: true })
+/**
+ * The `.site` the sections are in. The kind brings it, so this makes one only
+ * for a site set up by hand, or one whose `.site` was deleted: as Potok makes
+ * it, a group that takes the site's members and uses its roles as they are.
+ */
+async function ensureSiteGroup(): Promise<{ ok: true } | PotokError | null> {
+  const found = await window.potok.listSubgroups(SITE_GROUP, { limit: 1 }).catch(() => null);
+  if (!found || found.ok) return found && { ok: true };
+  if (found.error !== 'not_found') return found;
+
+  const made = await window.potok
+    .createChild({ name: SITE_GROUP, isPublic: state.group?.is_public ?? false, inheritsMembers: true })
     .catch(() => null);
+  return made && (made.ok ? { ok: true } : made);
+}
+
+const makeSection = (name: string) =>
+  window.potok
+    .createChild({ name, under: SITE_GROUP, isPublic: state.group?.is_public ?? false, inheritsMembers: true, editorsOnly: true })
+    .catch(() => null);
+
+export async function createSection(name: string, kind: 'articles' | 'pages'): Promise<number | null> {
+  const ready = await ensureSiteGroup();
+  if (!ready?.ok) {
+    toast(errorText(ready), 'error');
+    return null;
+  }
+
+  const reply = await makeSection(name);
   if (!reply?.ok) {
     toast(errorText(reply), 'error');
     return null;
@@ -453,7 +480,7 @@ export async function createSection(name: string, kind: 'articles' | 'pages'): P
 }
 
 export async function renameSection(id: number, name: string) {
-  const reply = await window.potok.updateChild(id, { name }).catch(() => null);
+  const reply = await window.potok.updateChild(id, { name, under: SITE_GROUP }).catch(() => null);
   if (!reply?.ok) return toast(errorText(reply), 'error');
   update((s) => (s.sectionNames[id] = reply.group.name));
 }
@@ -583,14 +610,12 @@ export async function finishSetup() {
     setup.error = null;
   });
 
-  const make = (name: string) =>
-    window.potok.createChild({ name, isPublic: group.is_public, inheritsMembers: true, editorsOnly: true }).catch(() => null);
-
-  const pages = await make(t('setupPagesName'));
-  const news = pages?.ok ? await make(t('setupNewsName')) : null;
+  const ready = await ensureSiteGroup();
+  const pages = ready?.ok ? await makeSection(t('setupPagesName')) : null;
+  const news = pages?.ok ? await makeSection(t('setupNewsName')) : null;
 
   if (!pages?.ok || !news?.ok) {
-    const failed = (pages?.ok ? news : pages) as PotokError | null;
+    const failed = (!ready?.ok ? ready : pages?.ok ? news : pages) as PotokError | null;
     update(() => {
       setup.creating = false;
       setup.error = errorText(failed);

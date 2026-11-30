@@ -7,7 +7,7 @@ import './dev-theme.css';
 // `?viewer=guest` (the mock's) shows the site as a guest.
 
 import { encodeDoc, renderBlocks, type Block } from './model/blocks';
-import { starterConfig, themeSettings, type SiteConfig } from './model/config';
+import { SITE_GROUP, starterConfig, themeSettings, type SiteConfig } from './model/config';
 import type { PotokChild } from './potok';
 
 const PICTURE = (seed: number) => `https://picsum.photos/seed/potok${seed}/960/600`;
@@ -68,10 +68,12 @@ export function seedDevSite() {
   localStorage.setItem('potok-dev:group', JSON.stringify({ name: 'MZ Topolik', is_public: true, for_guests: true }));
   if (seed === 'empty') return;
 
+  // The sections in the site's `.site`, as Potok's kind makes it.
+  const siteGroup = child(100, SITE_GROUP);
   const sections = [
-    child(101, 'Stranice'),
-    child(102, 'Vesti'),
-    child(103, 'Sport'),
+    child(101, 'Stranice', { parent_id: 100 }),
+    child(102, 'Vesti', { parent_id: 100 }),
+    child(103, 'Sport', { parent_id: 100 }),
   ];
 
   const news = [
@@ -109,8 +111,8 @@ export function seedDevSite() {
   ];
   for (const page of pages) page.description_html = renderBlocks((JSON.parse(/^<!--potok-site (\{[\s\S]*?\})-->/.exec(page.description!)![1]) as { blocks: Block[] }).blocks);
 
-  localStorage.setItem('potok-dev:children', JSON.stringify(sections));
-  localStorage.setItem('potok-dev:subgroups', JSON.stringify({ Stranice: pages, Vesti: news, Sport: sport }));
+  localStorage.setItem('potok-dev:children', JSON.stringify([siteGroup]));
+  localStorage.setItem('potok-dev:subgroups', JSON.stringify({ [SITE_GROUP]: sections, Stranice: pages, Vesti: news, Sport: sport }));
 
   const config: SiteConfig = starterConfig({
     title: 'MZ Topolik',

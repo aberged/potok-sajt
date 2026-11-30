@@ -1,5 +1,5 @@
 import { html, nothing } from 'lit-html';
-import { THEME_DEFAULTS, THEME_IDS, sectionRef, type ThemeId } from '../model/config';
+import { SITE_GROUP, THEME_DEFAULTS, THEME_IDS, sectionRef, type ThemeId } from '../model/config';
 import { fontOf } from '../model/fonts';
 import type { Key } from '../i18n';
 import { finishSetup, leaveSetup, openCustomize, openDashboard, openEditor } from '../store/admin';
@@ -81,7 +81,7 @@ function setupView() {
                 update(() => (setup.editorRoles = on ? [...setup.editorRoles, role.key] : setup.editorRoles.filter((key) => key !== role.key))),
               ))}</div>`
             : html`<p class="adm-hint">${t()('setupNoRoles')}</p>`}
-          <p class="adm-hint">${t()('setupSectionsText', { a: t()('setupPagesName'), b: t()('setupNewsName') })}</p>
+          <p class="adm-hint">${t()('setupSectionsText', { a: t()('setupPagesName'), b: t()('setupNewsName'), s: SITE_GROUP })}</p>
           ${!state.canCreate ? html`<div class="adm-banner adm-banner-warn">${icon('warning', 'size-5')}<span>${t()('setupNoCreate')}</span></div>` : nothing}
           ${setup.error ? html`<div class="adm-banner adm-banner-warn" id="setup-error">${icon('warning', 'size-5')}<span>${setup.error}</span></div>` : nothing}`;
       case 3:

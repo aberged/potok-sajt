@@ -4,12 +4,12 @@ Sajt grupe, nalik WordPress-u: Potok aplikacija koju donosi šablon **Sajt** u m
 
 Kako je složena (u potok-ide su pozivi iz `GroupLive.Show.AppApi`):
 
-- **rubrike** su podgrupe grupe sajta, napravljene sa `createChild({editorsOnly: true})`: podgrupe u njih dodaju samo oni koji smeju da menjaju grupu, pa članovi ne mogu da ubace svoje grupe među članke;
-- **članci i stranice** su podgrupe rubrika (`under`): imaju svoj čet (komentari), reakcije i karticu linka, a nacrt je grupa koja nasleđuje samo urednike i admine (`inheritRoleKeys`), pa nacrt vide svi urednici, a datum objave dobija tek kad se otvori;
+- **rubrike** su podgrupe podgrupe `.site` grupe sajta, koju Potok pravi uz šablon, kao što Feed dobija `.feed`; aplikacija ih pravi sa `createChild({under: ".site", editorsOnly: true})`, a `.site` sama napravi samo kad je nema: podgrupe u njih dodaju samo oni koji smeju da menjaju grupu, pa članovi ne mogu da ubace svoje grupe među članke;
+- **članci i stranice** su podgrupe rubrika (`under` sa id-jem rubrike, dva nivoa ispod grupe sajta): imaju svoj čet (komentari), reakcije i karticu linka, a nacrt je grupa koja nasleđuje samo urednike i admine (`inheritRoleKeys`), pa nacrt vide svi urednici, a datum objave dobija tek kad se otvori;
 - tekst članka je opis njegove grupe: HTML napravljen iz blokova, koji Potok prečišćava (`data-potok-block` kaže šta je koji blok), a sami blokovi putuju u komentaru `<!--potok-site …-->` na početku, koji čitaoci ne dobijaju;
 - **podešavanja sajta** (teme, meniji, početna, vidžeti, uloge urednika) su konfiguracija aplikacije (`getConfig`, `saveConfig`) sa `public: true`, pa je čita svako ko otvori sajt;
 - adresa prati stranicu (`?at=<grupa>`), a svaka stranica je korak istorije pretraživača (`linkGroup(id, {push: true})`, `onLinkedGroupChange`), pa dugme Nazad radi kao na svakom sajtu;
-- pretraga (`searchSubgroups`), premeštanje članka u drugu rubriku (`moveChild`) i zakazana objava (`publishAt`) idu preko servera;
+- pretraga (`searchSubgroups` sa `root: ".site"`), premeštanje članka u drugu rubriku (`moveChild`) i zakazana objava (`publishAt`) idu preko servera;
 - slova služi Potok (`/fonts/site/fonts.css`), pa pregledači posetilaca ne pitaju nikog drugog.
 
 ## Brzi start

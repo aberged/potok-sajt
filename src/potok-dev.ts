@@ -76,10 +76,11 @@ import type {
 // The app's own sub-groups (`listChildren`, `createChild`, ...) are in
 // `potok-dev:children`. `potok-dev:group` overrides fields of what `getGroup`
 // answers, for a viewer with other rights or a group set up another way.
-// The groups under one of them (`under`, a site's sections) are kept in
+// The groups under one of them (`under`, a site's `.site`) are kept in
 // `potok-dev:subgroups` under that sub-group's name, where `listSubgroups`
-// reads them, by name or by id. A draft with `publishAt` opens when it is
-// due, the next time the mock reads it. `linkGroup` with `push` adds an
+// reads them, by name or by id, and so are the groups under one of those (a
+// site's articles under their section's name). A draft with `publishAt`
+// opens when it is due, the next time the mock reads it. `linkGroup` with `push` adds an
 // entry to this page's history, and Back tells `onLinkedGroupChange`.
 //
 // The polls `listPolls` returns are in `potok-dev:polls`, as `PotokPoll[]`, in
@@ -1882,10 +1883,34 @@ function createServer(el: HTMLElement) {
     return { rows: next, changed };
   };
 
+  // A group the app keeps groups in: a direct sub-group by its name or id, or
+  // by id a group right under one (a site's section in `.site`). Never an app.
+  const sectionRow = (under: number | string): PotokSubgroup | null => {
+    if (typeof under === 'string') {
+      return children.filter((row) => row.name === under).sort((a, b) => a.id - b.id)[0] ?? null;
+    }
+
+    const own = children.find((row) => row.id === under);
+    if (own) return own.uses_api ? null : own;
+
+    for (const parent of children.filter((row) => !row.uses_api)) {
+      const found = (loadSubgroups()[parent.name] ?? []).find((row) => row.id === under);
+      if (found) return found.uses_api ? null : found;
+    }
+
+    return null;
+  };
+
+  // A direct sub-group by its name or id, not an app: what `root` names.
+  const rootRow = (root: number | string): PotokSubgroup | null =>
+    children
+      .filter((row) => (typeof root === 'string' ? row.name === root : row.id === root) && !row.uses_api)
+      .sort((a, b) => a.id - b.id)[0] ?? null;
+
   // Where the calls on the groups below act: the app's own sub-groups, or with
-  // `under` the groups of one of them (not an app), kept where `listSubgroups`
-  // reads them, under its name.
-  const scopeOf = (under: number | null | undefined): Scope | PotokError => {
+  // `under` the groups of one of them or of a group right under one (not an
+  // app), kept where `listSubgroups` reads them, under its name.
+  const scopeOf = (under: number | string | null | undefined): Scope | PotokError => {
     if (under === undefined || under === null) {
       return {
         rows: () => children,
@@ -1897,8 +1922,8 @@ function createServer(el: HTMLElement) {
       };
     }
 
-    const section = children.find((row) => row.id === under && !row.uses_api);
-    if (!section) return { ok: false, error: 'not_found' };
+    const section = sectionRow(under);
+    if (!section || section.uses_api) return { ok: false, error: 'not_found' };
 
     const store = (rows: PotokChild[]) => {
       const all = loadSubgroups();
@@ -1918,7 +1943,7 @@ function createServer(el: HTMLElement) {
   };
 
   // The child, or the failure the server answers with.
-  const editableChild = (id: number, under?: number | null): PotokChild | PotokError => {
+  const editableChild = (id: number, under?: number | string | null): PotokChild | PotokError => {
     if (!ownGroup.can_manage_children) return forbidden;
 
     const scope = scopeOf(under);
@@ -1930,14 +1955,14 @@ function createServer(el: HTMLElement) {
     return child.can_edit ? child : forbidden;
   };
 
-  const storeChild = (child: PotokChild, under?: number | null) => {
+  const storeChild = (child: PotokChild, under?: number | string | null) => {
     const scope = scopeOf(under) as Scope;
     const before = scope.rows().find((row) => row.id === child.id);
     const stored = { ...child, parent_id: scope.parentId };
     scope.store([...scope.rows().filter((row) => row.id !== child.id), stored]);
 
-    // A section renamed keeps its articles.
-    if ((under === undefined || under === null) && before && before.name !== child.name) {
+    // A section renamed keeps its articles, wherever it stands.
+    if (before && before.name !== child.name) {
       const all = loadSubgroups();
       if (all[before.name]) {
         all[child.name] = all[before.name];
@@ -2116,9 +2141,8 @@ function createServer(el: HTMLElement) {
       nameOrId: string | number,
       options: PotokSubgroupListOptions,
     ): PotokSubgroupPage | PotokError {
-      const section = children.find((row) =>
-        typeof nameOrId === 'number' ? row.id === nameOrId : row.name === nameOrId,
-      );
+      const section =
+        typeof nameOrId === 'number' ? sectionRow(nameOrId) : children.find((row) => row.name === nameOrId);
 
       if (section && !section.uses_api) {
         const scope = scopeOf(section.id) as Scope;
@@ -2154,10 +2178,18 @@ function createServer(el: HTMLElement) {
       const own = children.find((row) => row.id === id);
       if (own) return { ok: true, group: { ...(options.brief ? brief(own) : own), parent_id: ownGroup.id } };
 
+      // Two levels under a direct sub-group, through groups the viewer sees.
       for (const section of children.filter((row) => !row.uses_api)) {
-        const found = (scopeOf(section.id) as Scope).rows().find((row) => row.id === id);
-        const seen = found && seenInSection(found);
-        if (seen) return { ok: true, group: { ...(options.brief ? brief(seen) : seen), parent_id: section.id } };
+        for (const row of (scopeOf(section.id) as Scope).rows()) {
+          const seen = seenInSection(row);
+          if (!seen) continue;
+          if (row.id === id) return { ok: true, group: { ...(options.brief ? brief(seen) : seen), parent_id: section.id } };
+          if (row.uses_api) continue;
+
+          const found = (scopeOf(row.id) as Scope).rows().find((deeper) => deeper.id === id);
+          const deeper = found && seenInSection(found);
+          if (deeper) return { ok: true, group: { ...(options.brief ? brief(deeper) : deeper), parent_id: row.id } };
+        }
       }
 
       return { ok: false, error: 'not_found' };
@@ -2165,13 +2197,24 @@ function createServer(el: HTMLElement) {
 
     searchSubgroups(
       q: string,
-      options: PotokSubgroupListOptions & { under?: number },
+      options: PotokSubgroupListOptions & { under?: number | string; root?: number | string },
     ): { ok: true; groups: PotokSubgroup[]; has_more: boolean } | PotokError {
       const term = fold(String(q ?? '').trim());
       if (term === '') return { ok: true, groups: [], has_more: false };
 
-      const sections = children.filter((row) => !row.uses_api && (options.under === undefined || row.id === options.under));
-      if (options.under !== undefined && sections.length === 0) return { ok: false, error: 'not_found' };
+      let sections: PotokSubgroup[];
+
+      if (options.under !== undefined && options.under !== null) {
+        const section = sectionRow(options.under);
+        if (!section) return { ok: false, error: 'not_found' };
+        sections = [section];
+      } else if (options.root !== undefined && options.root !== null) {
+        const root = rootRow(options.root);
+        if (!root) return { ok: false, error: 'not_found' };
+        sections = (scopeOf(root.id) as Scope).rows().filter((row) => !row.uses_api && seenInSection(row));
+      } else {
+        sections = children.filter((row) => !row.uses_api);
+      }
 
       const found = sections
         .flatMap((section) => (scopeOf(section.id) as Scope).rows())
@@ -2324,7 +2367,7 @@ function createServer(el: HTMLElement) {
       };
     },
 
-    listChildren(options: PotokSubgroupListOptions & { under?: number }): PotokChildPage | PotokError {
+    listChildren(options: PotokSubgroupListOptions & { under?: number | string }): PotokChildPage | PotokError {
       if (!ownGroup.can_manage_children) return forbidden;
 
       const scope = scopeOf(options.under);
@@ -2334,7 +2377,7 @@ function createServer(el: HTMLElement) {
       return pageOf(scope.rows(), options) as PotokChildPage | PotokError;
     },
 
-    getChild(id: number, options: { under?: number } = {}): { ok: true; group: PotokChild } | PotokError {
+    getChild(id: number, options: { under?: number | string } = {}): { ok: true; group: PotokChild } | PotokError {
       if (!ownGroup.can_manage_children) return forbidden;
 
       const scope = scopeOf(options.under);
@@ -2347,7 +2390,7 @@ function createServer(el: HTMLElement) {
     },
 
     createChild(
-      attrs: PotokChildAttrs & { name: string; under?: number; editorsOnly?: boolean },
+      attrs: PotokChildAttrs & { name: string; under?: number | string; editorsOnly?: boolean },
     ): { ok: true; group: PotokChild } | PotokError {
       if (!ownGroup.can_create_children) return forbidden;
       if (!validAttrs(attrs, false)) return invalidGroup;
@@ -2411,7 +2454,7 @@ function createServer(el: HTMLElement) {
 
     updateChild(
       id: number,
-      attrs: PotokChildAttrs & { under?: number },
+      attrs: PotokChildAttrs & { under?: number | string },
       options: { updatedAt?: string } = {},
     ): { ok: true; group: PotokChild } | (PotokError & { group?: PotokChild }) {
       const child = editableChild(id, attrs.under);
@@ -2432,7 +2475,7 @@ function createServer(el: HTMLElement) {
       return storeChild(withPublication({ ...updated, published_at: publishedAt }, schedule), attrs.under);
     },
 
-    withdrawChild(id: number, options: { under?: number } = {}): { ok: true; group: PotokChild } | PotokError {
+    withdrawChild(id: number, options: { under?: number | string } = {}): { ok: true; group: PotokChild } | PotokError {
       const child = editableChild(id, options.under);
       if ('ok' in child) return child;
 
@@ -2464,7 +2507,7 @@ function createServer(el: HTMLElement) {
       return storeChild({ ...child, updated_at: timestamp() }, where.to);
     },
 
-    applyAccessToChildren(): { ok: true; updated: number; skipped: number } | PotokError {
+    applyAccessToChildren(options: { root?: number | string } = {}): { ok: true; updated: number; skipped: number } | PotokError {
       if (!ownGroup.can_manage_children) return forbidden;
 
       let updated = 0;
@@ -2475,6 +2518,26 @@ function createServer(el: HTMLElement) {
           updated += 1;
           return { ...row, ...flags };
         });
+
+      // With `root`: that sub-group, its sub-groups and the groups under those.
+      if (options.root !== undefined && options.root !== null) {
+        const root = rootRow(options.root);
+        if (!root) return { ok: false, error: 'not_found' };
+
+        const inRoot = scopeOf(root.id) as Scope;
+        const sections = align(inRoot.rows());
+        inRoot.store(sections);
+        sections
+          .filter((row) => !row.uses_api)
+          .forEach((section) => {
+            const scope = scopeOf(section.id) as Scope;
+            scope.store(align(scope.rows()));
+          });
+        children = children.map((row) => (row.id === root.id ? align([row])[0] : row));
+        saveChildren(children);
+
+        return { ok: true, updated, skipped: 0 };
+      }
 
       const sections = children.filter((row) => !row.uses_api);
       sections.forEach((section) => {
@@ -3495,8 +3558,8 @@ function createSdk(server: DevServer): PotokSdk {
       return server.moveChild(id, where ?? {});
     },
 
-    async applyAccessToChildren() {
-      return server.applyAccessToChildren();
+    async applyAccessToChildren(options = {}) {
+      return server.applyAccessToChildren(options);
     },
 
     async previewDescription(description, options = {}) {

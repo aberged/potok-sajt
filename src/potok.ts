@@ -648,7 +648,7 @@ export type PotokChild = PotokSubgroup & {
   lng: number | null;
   /** A key of `pins.icons` or "picture"; null for its kind's. */
   pin: string | null;
-  /** The group it stands under: the app's group, or a section (`under`). */
+  /** The group it stands under: the app's group, or the group `under` names (a site's `.site` or section). */
   parent_id: number;
   /** Its description goes to guests; follows the app's group at every save. */
   for_guests: boolean;
@@ -697,8 +697,19 @@ export type PotokChildAttrs = {
   publishAs?: { isPublic?: boolean; inheritsMembers?: boolean };
 };
 
-/** Where the calls on the groups below act: `under` a direct sub-group (its id), as a site's section. */
-export type PotokUnder = { under?: number };
+/**
+ * Where the calls on the groups below act: `under` a group one or two levels
+ * below the app's (its id), or a direct sub-group by its name. A site keeps
+ * its sections `under: ".site"` and its articles under a section's id. Never
+ * an app or one of the app's file groups, nor a group below those.
+ */
+export type PotokUnder = { under?: number | string };
+
+/**
+ * A direct sub-group (its id or name) that stands for the app's group, as a
+ * site's `.site` holds its sections.
+ */
+export type PotokRoot = { root?: number | string };
 
 /** A sub-group `createChildren` makes. */
 export type PotokNewChild = Omit<PotokChildAttrs, "picture" | "lat" | "lng" | "pin"> & {
@@ -1165,37 +1176,40 @@ export type PotokSdk = {
   getCurrentProfile(): Promise<PotokProfile | null>;
   /**
    * The groups under this group's direct sub-group called exactly `name`, or
-   * with that id (which stays when the sub-group is renamed), newest first, as
-   * far as the viewer can see them. Of several sub-groups with one name the
-   * oldest counts.
+   * with that id (which stays when the sub-group is renamed), or under the
+   * group right under one with that id (a site's section in `.site`), newest
+   * first, as far as the viewer can see them. Of several sub-groups with one
+   * name the oldest counts.
    */
   listSubgroups(
     name: string | number,
     options?: PotokSubgroupListOptions,
   ): Promise<PotokSubgroupPage | PotokError>;
   /**
-   * One group `listSubgroups` could return, or a direct sub-group, with the
-   * group it stands under: what an app opens from its address
-   * (`getLinkedGroup`) without knowing where it stands. `not_found` for the
-   * app's own group and its file groups.
+   * A group up to three levels below this one (a direct sub-group, or one
+   * `listSubgroups` could return), with the group it stands under: what an
+   * app opens from its address (`getLinkedGroup`) without knowing where it
+   * stands. Every group on the way must be one the viewer sees. `not_found`
+   * for the app's own group and its file groups.
    */
   getSubgroup(
     id: number,
     options?: { brief?: boolean },
   ): Promise<{ ok: true; group: PotokSubgroup & { parent_id: number } } | PotokError>;
   /**
-   * Groups one level under this group's direct sub-groups (or under `under`)
-   * whose name or text holds `q`, in any case, with or without diacritics, in
-   * either script: a site's search box. Each comes with its `summary`. A guest
-   * finds by text only what is open to guests. Counts as a heavy read.
+   * Groups one level under this group's direct sub-groups (or under `under`,
+   * or under the sub-groups of `root`, as a site's sections in `.site`) whose
+   * name or text holds `q`, in any case, with or without diacritics, in
+   * either script: a site's search box. Each comes with its `summary`. A
+   * guest finds by text only what is open to guests. Counts as a heavy read.
    */
   searchSubgroups(
     q: string,
-    options?: PotokSubgroupListOptions & PotokUnder,
+    options?: PotokSubgroupListOptions & PotokUnder & PotokRoot,
   ): Promise<{ ok: true; groups: PotokSubgroup[]; has_more: boolean } | PotokError>;
   /**
-   * Takes the viewer to this group's parent, a direct sub-group or a group
-   * `listSubgroups` can return: to its chat, with `tab: "description"` to its
+   * Takes the viewer to this group's parent or a group up to three levels
+   * below it (as `getSubgroup`): to its chat, with `tab: "description"` to its
    * description, where a group that is an app runs, or with `tab: "settings"` to
    * its settings. The app ends with the page.
    */
@@ -1273,11 +1287,10 @@ export type PotokSdk = {
   getChild(id: number, options?: PotokUnder): Promise<{ ok: true; group: PotokChild } | PotokError>;
   /**
    * Needs `can_create_children`. Without `isPublic` or `inheritsMembers` only
-   * the viewer sees the group. With `under` it goes under that direct
-   * sub-group (a site's section), never one that is an app or keeps the app's
-   * files. `editorsOnly`: only those who may edit the new group add groups to
-   * it, as a site's section, where members cannot put their own groups among
-   * the articles.
+   * the viewer sees the group. With `under` it goes under that group (a
+   * site's section into `.site`, an article into a section). `editorsOnly`:
+   * only those who may edit the new group add groups to it, as a site's
+   * section, where members cannot put their own groups among the articles.
    */
   createChild(
     attrs: PotokChildAttrs & PotokUnder & { name: string; editorsOnly?: boolean },
@@ -1307,14 +1320,19 @@ export type PotokSdk = {
   ): Promise<{ ok: true; group: PotokChild } | (PotokError & { group?: PotokChild })>;
   /** Closes the group again, and its inherited members leave. Direct members and the viewer stay. */
   withdrawChild(id: number, options?: PotokUnder): Promise<{ ok: true; group: PotokChild } | PotokError>;
-  /** Moves a group from one direct sub-group (`under`) to another (`to`): a site's article to another section. */
+  /**
+   * Moves a group from under `under` to under `to`, a group with the same
+   * parent (both as in `PotokUnder`): a site's article to another section.
+   */
   moveChild(id: number, where: { under: number; to: number }): Promise<{ ok: true; group: PotokChild } | PotokError>;
   /**
    * Gives the groups this app keeps (its sub-groups and those right under them)
    * this group's guests and open chat again where they differ, for when those
-   * changed after the groups were made. One write.
+   * changed after the groups were made. With `root`, that sub-group, its
+   * sub-groups and the groups under those instead: a site's `.site`, sections
+   * and articles. One write.
    */
-  applyAccessToChildren(): Promise<{ ok: true; updated: number; skipped: number } | PotokError>;
+  applyAccessToChildren(options?: PotokRoot): Promise<{ ok: true; updated: number; skipped: number } | PotokError>;
   /** The text as a feed will show it, sanitized on the server; counts as a write for the rate limit. */
   previewDescription(
     description: string,
