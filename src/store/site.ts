@@ -133,6 +133,12 @@ export async function loadSection(sectionId: number, more = false) {
   const reply = await window.potok.listSubgroups(sectionId, { brief: true, limit: perPage, beforeId }).catch(() => null);
 
   update((s) => {
+    // A section deleted in Potok is a page that is not there.
+    if (reply && !reply.ok && reply.error === 'not_found' && s.route.kind === 'section' && s.route.id === sectionId) {
+      delete s.lists[key];
+      s.route = { kind: 'missing' };
+      return;
+    }
     if (!reply?.ok) {
       s.lists[key] = { ...(s.lists[key] ?? emptyPage()), loading: false, failed: true };
       return;
@@ -151,7 +157,8 @@ export async function loadLatest(section: number | 'all', count: number) {
   const config = shownConfig();
   if (!config) return;
 
-  const ids = section === 'all' ? articleSections(config).map((ref) => ref.id) : [section];
+  const ids =
+    section === 'all' ? articleSections(config).flatMap((ref) => (shownTarget({ type: 'section', id: ref.id }) ? [ref.id] : [])) : [section];
   update((s) => (s.lists[key] = emptyPage()));
 
   const replies = await Promise.all(ids.map((id) => window.potok.listSubgroups(id, { brief: true, limit: count }).catch(() => null)));
@@ -160,7 +167,10 @@ export async function loadLatest(section: number | 'all', count: number) {
     .sort((a, b) => timeOf(b) - timeOf(a))
     .slice(0, count);
 
-  update((s) => (s.lists[key] = { groups, hasMore: false, loading: false, failed: replies.every((reply) => !reply?.ok) }));
+  // A section deleted in Potok is no failure: the list shows what is left.
+  const gone = (reply: (typeof replies)[number]) => reply !== null && !reply.ok && reply.error === 'not_found';
+  const failed = !replies.some((reply) => reply?.ok) && replies.some((reply) => !gone(reply));
+  update((s) => (s.lists[key] = { groups, hasMore: false, loading: false, failed }));
 }
 
 /** Forgets the lists, after an editor's change or a new config. */

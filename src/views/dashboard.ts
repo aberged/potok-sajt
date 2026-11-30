@@ -48,7 +48,8 @@ async function viewItem(id: number) {
 
 function sectionBlocks(kind: SectionKind) {
   const config = state.config!;
-  const sections = kind === 'pages' ? pageSections(config) : articleSections(config);
+  // A section deleted in Potok has no name; the Sections tab takes it off.
+  const sections = (kind === 'pages' ? pageSections(config) : articleSections(config)).filter((section) => gone(section.id) === false);
   return sections.map(
     (section) => html`<section class="adm-card adm-section" data-section=${section.id}>
       <header class="adm-card-head">
@@ -61,6 +62,9 @@ function sectionBlocks(kind: SectionKind) {
     </section>`,
   );
 }
+
+/** A section of the config whose group is not there any more (deleted in Potok). */
+const gone = (sectionId: number) => state.namesLoaded && !(sectionId in state.sectionNames);
 
 let newSection = { name: '', kind: 'articles' as SectionKind };
 
@@ -80,13 +84,13 @@ function sectionsTab() {
                 if (name && name !== state.sectionNames[section.id]) void renameSection(section.id, name);
               }}
             />
-            <span class="adm-chip">${section.kind === 'pages' ? t()('sectionKindPages') : t()('sectionKindArticles')}</span>
+            <span class="adm-chip">${gone(section.id) ? t()('sectionGone') : section.kind === 'pages' ? t()('sectionKindPages') : t()('sectionKindArticles')}</span>
             ${select<ListStyle>(section.style, [
               { value: 'list', label: t()('styleList') },
               { value: 'grid', label: t()('styleGrid') },
               { value: 'cards', label: t()('styleCards') },
             ], (style) => void saveConfigWith((draft) => (draft.sections[index].style = style)).then(forgetLists))}
-            ${config.sections.length > 1
+            ${config.sections.length > 1 || gone(section.id)
               ? button({ icon: 'eyeOff', title: t()('removeFromSite'), kind: 'ghost', small: true }, () => {
                   if (window.confirm(`${t()('removeFromSite')}?\n${t()('removeSectionNote')}`)) void saveConfigWith((draft) => draft.sections.splice(index, 1));
                 })

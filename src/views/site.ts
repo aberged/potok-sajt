@@ -281,7 +281,9 @@ function homeBlock(config: SiteConfig, block: HomeBlock) {
         </div>
       </section>`;
     case 'latest': {
-      const section = block.section === 'all' || sectionRef(config, block.section) ? block.section : 'all';
+      // A section gone from the site, or from Potok, shows the newest of all.
+      const section =
+        block.section !== 'all' && sectionRef(config, block.section) && shownTarget({ type: 'section', id: block.section }) ? block.section : 'all';
       return html`<section class="site-block">
         ${block.title ? html`<h2 class="site-block-title">${block.title}</h2>` : nothing}
         ${listView(latest(section, block.count), block.style, t()('emptySection'))}
